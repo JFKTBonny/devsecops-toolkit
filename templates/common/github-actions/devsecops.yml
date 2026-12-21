@@ -8,48 +8,70 @@ on:
 permissions:
   contents: read
 
+# Scanner images, pinned by digest. Update tag and digest together.
+env:
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  SEMGREP_IMAGE: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  CHECKOV_IMAGE: bridgecrew/checkov:3.4.15@sha256:acd111fb24e3d81856817aa2fbd113f39f0d40fcc895fb7670e5421731a053bc
+  SYFT_IMAGE: anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+
 jobs:
   secrets-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # full history, to find deleted secrets
       - name: Gitleaks secret scan
         run: |
-          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest dir /repo -v
+          docker run --rm -v "$PWD:/repo" "$GITLEAKS_IMAGE" git /repo -v
 
   sast:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Semgrep SAST
         run: |
-          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep \
-            semgrep scan --config auto --error
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off --error \
+            --config p/default --config p/owasp-top-ten
 
   sca:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Trivy dependency + secret + misconfig scan
         run: |
-          docker run --rm -v "$PWD:/src" aquasec/trivy:latest fs \
+          docker run --rm -v "$PWD:/src" -w /src "$TRIVY_IMAGE" fs \
             --scanners vuln,secret,misconfig \
             --severity HIGH,CRITICAL \
-            --exit-code 1 /src
+            --exit-code 1 \
+            --ignore-unfixed /src
 
   iac-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Checkov IaC scan
         run: |
-          docker run --rm -v "$PWD:/tf" bridgecrew/checkov -d /tf --quiet
+          docker run --rm -v "$PWD:/src" "$CHECKOV_IMAGE" -d /src --compact --quiet
 
   build-and-scan-image:
     runs-on: ubuntu-latest
     needs: [secrets-scan, sast, sca, iac-scan]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build image
         run: docker build -t myapp:${{ github.sha }} .
@@ -57,7 +79,7 @@ jobs:
       - name: Trivy image scan
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:latest image \
+            -v "$PWD:/src" -w /src "$TRIVY_IMAGE" image \
             --severity HIGH,CRITICAL \
             --exit-code 1 \
             --ignore-unfixed \
@@ -66,10 +88,10 @@ jobs:
       - name: Generate SBOM (CycloneDX)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            anchore/syft:latest myapp:${{ github.sha }} -o cyclonedx-json > sbom.json
+            "$SYFT_IMAGE" myapp:${{ github.sha }} -o cyclonedx-json > sbom.json
 
       - name: Upload SBOM
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
           path: sbom.json
@@ -77,12 +99,14 @@ jobs:
   dast:
     runs-on: ubuntu-latest
     needs: build-and-scan-image
+    # Runs on main once the STAGING_URL repository variable is set
+    # (Settings > Secrets and variables > Actions > Variables)
+    if: github.ref == 'refs/heads/main' && vars.STAGING_URL != ''
     env:
-      # Replace with your staging URL
-      TARGET_URL: https://staging.example.com
+      TARGET_URL: ${{ vars.STAGING_URL }}
     steps:
       - name: OWASP ZAP baseline scan
         # Remove -I to make warnings fail the build
         run: |
-          docker run --rm -t ghcr.io/zaproxy/zaproxy:stable \
+          docker run --rm -t "$ZAP_IMAGE" \
             zap-baseline.py -t "$TARGET_URL" -I

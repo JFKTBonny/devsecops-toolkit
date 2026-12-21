@@ -7,17 +7,20 @@ Spring Boot · Node.js · Python · .NET
 
 Secrets → Build & Test → SAST + SCA + IaC → Image build → Image scan → SBOM → Push → DAST
 
+The Jenkinsfiles run every stage. The GitHub Actions workflow is stack-neutral, so it
+does not run your unit tests or push the image: add those steps for your app.
+
 ## Use it in a project
 
 ```bash
-git clone https://github.com/YOUR_ORG/devsecops-toolkit.git
+git clone https://github.com/JFKTBonny/devsecops-toolkit.git
 ./devsecops-toolkit/scripts/new-project.sh python ../my-app
 ```
 
 Supported stacks: `java-spring`, `node`, `python`, `dotnet`.
 
 The script copies the files into your app repo and never overwrites existing files.
-Afterwards, edit the placeholders it lists (registry, image name, staging URL, entrypoint).
+Afterwards, edit the placeholders it lists (registry, image name, staging URL, entrypoint, Kubernetes manifest).
 
 Use either the `Jenkinsfile` or `.github/workflows/devsecops.yml` in each app,
 depending on your CI, and delete the other.
@@ -39,6 +42,7 @@ Requires Docker. The image argument is optional.
 | `templates/common/` | GitHub Actions workflow, ignore files, pre-commit |
 | `kubernetes/` | Hardened Deployment manifest |
 | `scripts/` | Project bootstrap, local scans, image signing |
+| `tests/` | Scaffolds every stack and scans the result (also run in CI) |
 | `docs/` | DevSecOps guide, Jenkins setup and checklist |
 
 ## First push

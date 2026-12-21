@@ -10,5 +10,6 @@ WORKDIR /app
 COPY --from=build /app/publish .
 USER $APP_UID
 EXPOSE 8080
+HEALTHCHECK CMD bash -c '</dev/tcp/127.0.0.1/8080'
 # Change MyApp.dll to your project's output
 ENTRYPOINT ["dotnet", "MyApp.dll"]

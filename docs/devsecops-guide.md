@@ -40,13 +40,13 @@ pre-commit run --all-files
 
 ```bash
 # Secrets
-docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest dir /repo -v
+docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo -v
 
 # SAST
 docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep semgrep scan --config auto
 
 # Dependencies, secrets, misconfigurations
-docker run --rm -v "$PWD:/src" aquasec/trivy:latest fs --scanners vuln,secret,misconfig /src
+docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:latest fs --scanners vuln,secret,misconfig /src
 
 # Container image
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image myapp:latest
@@ -64,7 +64,8 @@ Or run them all at once with `scripts/local-scan.sh`.
 
 - **Checkov fails on any finding by default.** While tuning, add `--soft-fail`, then remove it once the baseline is clean.
 - **Allowing a known finding:** add the CVE to `.trivyignore`, a `# nosemgrep` comment on the specific line, or `# nosec` for Bandit. Always give a reason.
-- **Production hardening:** replace `:latest` scanner tags with fixed versions so builds stay reproducible.
+- **`.trivyignore` is read from the working directory.** In Docker, mount the project and set `-w` to it, or Trivy silently skips the file.
+- **Updating scanners:** the templates pin scanner images by tag and digest. Get the digest for a new version with `docker buildx imagetools inspect <image>:<tag>`, then change both. Dependabot does not update these.
 
 ## 6. Best-practice checklist
 

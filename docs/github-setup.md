@@ -36,5 +36,5 @@ Turn on **Settings → Code security → Secret scanning + Push protection**, if
 
 ## 4. Update CODEOWNERS
 
-Replace `@YOUR_ORG/devops` and `@YOUR_ORG/security` in `.github/CODEOWNERS`
-with your real teams or usernames.
+`.github/CODEOWNERS` assigns everything to `@JFKTBonny`. If you fork this repo,
+replace it with your own teams or usernames.
