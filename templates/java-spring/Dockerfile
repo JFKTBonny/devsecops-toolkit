@@ -7,7 +7,7 @@ COPY src ./src
 # Tests already ran in the pipeline
 RUN mvn -B -DskipTests package
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 # Patch OS packages newer than the base image
 RUN apk upgrade --no-cache \
   && addgroup -S app && adduser -S -G app -u 10001 app
