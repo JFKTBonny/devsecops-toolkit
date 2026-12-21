@@ -1,6 +1,6 @@
 # Single-module Maven project. For multi-module builds, copy every module
 # and point the COPY --from=build line at the right target/ folder.
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
