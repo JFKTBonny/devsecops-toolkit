@@ -1,6 +1,6 @@
 # Node backend. For a React/Angular static build, serve the build
 # output with a non-root nginx image instead.
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -8,7 +8,7 @@ COPY . .
 RUN npm run build --if-present
 RUN npm prune --omit=dev
 
-FROM node:22-alpine
+FROM node:26-alpine
 # Patch OS packages, and drop npm/yarn: unused at runtime, but their CVEs count
 RUN apk upgrade --no-cache \
   && rm -rf /usr/local/lib/node_modules /opt/yarn* \
